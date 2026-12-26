@@ -3,7 +3,7 @@
 //! This first runtime milestone intentionally exposes no network, filesystem, process,
 //! module-loader, Node.js, browser, or Tauri APIs. Providers that require fetch/axios
 //! are not fully supported until the host-mediated HTTP bridge is implemented.
-use rquickjs::{Context, Runtime, Value};
+use rquickjs::{Context, Function, Runtime, Value};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -71,6 +71,95 @@ pub fn execute_provider_source(
             "globalThis.console = Object.freeze({ log() {}, info() {}, warn() {}, error() {}, debug() {} });",
         )
         .map_err(|e| format!("No se pudo preparar la consola del proveedor: {e}"))?;
+
+        // The host callback is synchronous, but this entire provider execution already
+        // runs on Tauri's blocking pool. The JS wrapper exposes the standard Promise-based
+        // fetch shape so providers can use: await fetch(url).then(r => r.json()).
+        let host_fetch = Function::new(
+            ctx.clone(),
+            |url: String, method: String, headers_json: String, body: Option<String>| -> String {
+                let headers: BTreeMap<String, String> =
+                    match serde_json::from_str(&headers_json) {
+                        Ok(value) => value,
+                        Err(_) => return serde_json::json!({"__error":"Los encabezados de fetch no son válidos."}).to_string(),
+                    };
+                match crate::nuvio_http::request(&url, &method, &headers, body.as_deref()) {
+                    Ok(response) => serde_json::to_string(&response).unwrap_or_else(|_| {
+                        serde_json::json!({"__error":"No se pudo serializar la respuesta HTTP."}).to_string()
+                    }),
+                    Err(error) => serde_json::json!({"__error":error}).to_string(),
+                }
+            },
+        )
+        .map_err(|e| format!("No se pudo preparar fetch seguro: {e}"))?;
+        ctx.globals()
+            .set("__vetroHostFetch", host_fetch)
+            .map_err(|e| format!("No se pudo registrar fetch seguro: {e}"))?;
+        ctx.eval::<(), _>(
+            r#"
+            globalThis.fetch = async function(input, init = {}) {
+              const url = typeof input === "string" ? input : String(input && input.url || input);
+              const method = String(init.method || "GET").toUpperCase();
+              const headers = {};
+              if (init.headers) {
+                if (Array.isArray(init.headers)) {
+                  for (const pair of init.headers) headers[String(pair[0])] = String(pair[1]);
+                } else {
+                  for (const [key, value] of Object.entries(init.headers)) headers[key] = String(value);
+                }
+              }
+              const body = init.body == null ? null : String(init.body);
+              const raw = __vetroHostFetch(url, method, JSON.stringify(headers), body);
+              const data = JSON.parse(raw);
+              if (data && data.__error) throw new Error(data.__error);
+              const responseHeaders = {
+                get(name) {
+                  const key = String(name).toLowerCase();
+                  return Object.prototype.hasOwnProperty.call(data.headers, key) ? data.headers[key] : null;
+                },
+                has(name) { return this.get(name) !== null; },
+                entries() { return Object.entries(data.headers)[Symbol.iterator](); },
+                forEach(callback, thisArg) {
+                  for (const [key, value] of Object.entries(data.headers)) callback.call(thisArg, value, key, this);
+                }
+              };
+              const response = {
+                ok: data.ok,
+                status: data.status,
+                statusText: "",
+                url: data.url,
+                redirected: data.url !== url,
+                type: "basic",
+                headers: responseHeaders,
+                bodyUsed: false,
+                async text() { this.bodyUsed = true; return data.body; },
+                async json() { this.bodyUsed = true; return JSON.parse(data.body); },
+                async arrayBuffer() {
+                  this.bodyUsed = true;
+                  const encoded = unescape(encodeURIComponent(data.body));
+                  const bytes = new Uint8Array(encoded.length);
+                  for (let i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i);
+                  return bytes.buffer;
+                },
+                async blob() {
+                  const bytes = await this.arrayBuffer();
+                  return new Blob([bytes], { type: responseHeaders.get("content-type") || "" });
+                },
+                clone() { return makeClone(data, responseHeaders); }
+              };
+              return response;
+            };
+            function makeClone(data, headers) {
+              return {
+                ok: data.ok, status: data.status, statusText: "", url: data.url,
+                redirected: false, type: "basic", headers,
+                async text() { return data.body; },
+                async json() { return JSON.parse(data.body); }
+              };
+            }
+            "#,
+        )
+        .map_err(|e| format!("No se pudo inicializar fetch: {e}"))?;
 
         ctx.eval::<(), _>("globalThis.module = { exports: {} }; globalThis.exports = module.exports;")
             .map_err(|e| format!("No se pudo preparar el proveedor: {e}"))?;
