@@ -160,10 +160,19 @@ pub fn validate_manifest_json(input: &str) -> Result<NuvioManifestSummary, Strin
             return Err(format!("El proveedor '{}' no declara tipos compatibles.", provider.id));
         }
 
+        if provider.content_language.len() > 16
+            || provider
+                .content_language
+                .iter()
+                .any(|lang| lang.len() > 16 || lang.chars().any(char::is_control))
+        {
+            return Err(format!("Idiomas no válidos para '{}'.", provider.id));
+        }
         let content_language = provider
             .content_language
             .into_iter()
-            .filter(|lang| !lang.trim().is_empty() && lang.len() <= 16)
+            .map(|lang| lang.trim().to_ascii_lowercase())
+            .filter(|lang| !lang.is_empty())
             .collect();
 
         providers.push(NuvioProviderSummary {
