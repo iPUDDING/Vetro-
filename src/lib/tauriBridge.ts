@@ -99,3 +99,37 @@ export async function validateNuvioRepositoryManifest(
     { manifestJson },
   );
 }
+
+export interface NuvioStreamResult {
+  name: string;
+  title: string;
+  url: string;
+  quality?: string;
+  size?: string;
+  headers?: Record<string, string>;
+}
+
+/**
+ * Runs a Nuvio CommonJS provider in the isolated native QuickJS runtime.
+ * This initial runtime has no HTTP/fetch bridge yet; network-dependent providers
+ * will return a descriptive execution error until that capability is added.
+ */
+export async function executeNuvioProvider(
+  source: string,
+  tmdbId: string,
+  mediaType: 'movie' | 'tv',
+  season?: number,
+  episode?: number,
+): Promise<NuvioStreamResult[]> {
+  const internals = getInternals();
+  if (!internals) {
+    throw new Error('La ejecución de proveedores Nuvio requiere la app de escritorio (Tauri 2).');
+  }
+  return internals.invoke<NuvioStreamResult[]>('execute_nuvio_provider', {
+    source,
+    tmdbId,
+    mediaType,
+    season: season ?? null,
+    episode: episode ?? null,
+  });
+}
