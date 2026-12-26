@@ -98,7 +98,10 @@
   - `src/types/media.ts`: `AddonManifestSchema` tolera `version` numérica/ausente, `options` con `null`/números/booleanos, `optionsLimit` como cadena, `types`/`idPrefixes` con `null`, `behaviorHints` flexibles (`0`/`1`/`"true"`), y `.passthrough()`.
   - `src/lib/addonClient.ts`: desenvuelve `{ manifest: { ... } }`, detecta respuestas en lista y muestra exactamente qué campos fallan cuando un JSON no es un manifest válido.
   - `.github/workflows/build-windows.yml`: publica `.exe`/`.msi` en **GitHub Releases** (evita el límite de cuota de *Artifacts*) y toma la versión dinámicamente desde `package.json`.
-  - Bundle activo: `dist/assets/index-BEdpv-c6.js` (`484.80 kB` / `141.93 kB` gzip), HTTP `200` en `http://127.0.0.1:4173/`.
+  - **Hotfix `v0.3.2` (detección explícita de repositorios de scrapers JS tipo Nuvio):**
+    - `src/lib/addonClient.ts`: rechaza repositorios `manifest.json` con `scrapers`/`providers` (plugins JS externos de Nuvio) con explicación clara de seguridad y ámbito legal; si un complemento HTTP real de Stremio (`resources`/`catalogs` + `name`) solo omite `id`, genera un ID estable seguro a partir de su URL.
+    - `src/pages/AddonsView.tsx`: aclara `(protocolo HTTP de Stremio)`.
+  - Bundle activo: `dist/assets/index-B2oYZ-TM.js` (`485.53 kB` / `142.16 kB` gzip), HTTP `200` en `http://127.0.0.1:4173/`.
 - Pruebas en vivo Node 24 (`jiti`) verificadas: OpenSubtitles v3 (`subs5.strem.io`, SRT limpiado y desplazado `+500 ms` sin índices duplicados), sanitizador XSS (`<img onerror>` / `<font>` / `<script>` eliminados conservando `<i>`), más los directorios oficial/comunidad, Cinemeta y WatchHub.
 
 ### Para continuar en otro chat

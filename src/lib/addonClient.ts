@@ -153,13 +153,43 @@ export async function fetchAddonManifest(inputUrl: string): Promise<{
     );
   }
 
+  // Explicitly detect Nuvio-style JS scraper repository manifests (not HTTP Stremio addons).
+  if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+    const obj = candidate as Record<string, unknown>;
+    const looksLikeScraperRepo =
+      (Array.isArray(obj.scrapers) || Array.isArray(obj.providers)) &&
+      !Array.isArray(obj.resources) &&
+      !Array.isArray(obj.catalogs);
+    if (looksLikeScraperRepo) {
+      throw new Error(
+        'Este manifest.json es un repositorio de scrapers JavaScript (plugins de Nuvio), no un complemento HTTP de Stremio. Por seguridad, Vetro+ no ejecuta scripts JS externos. Usa un complemento HTTP compatible con Stremio, tu servidor Jellyfin/Emby o listas M3U.',
+      );
+    }
+
+    // If it clearly is a Stremio HTTP manifest missing only "id", derive a safe stable ID from its URL.
+    if (
+      !('id' in obj && obj.id) &&
+      typeof obj.name === 'string' &&
+      obj.name.trim().length > 0 &&
+      (Array.isArray(obj.resources) || Array.isArray(obj.catalogs))
+    ) {
+      const parsedUrl = new URL(transportUrl);
+      const slug = `${parsedUrl.hostname}${parsedUrl.pathname}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+        .slice(0, 64);
+      obj.id = slug ? `addon.${slug}` : 'addon.custom';
+    }
+  }
+
   const parsed = AddonManifestSchema.safeParse(candidate);
   if (!parsed.success) {
     const fields = Array.from(
       new Set(parsed.error.issues.map((i) => (i.path.length > 0 ? i.path.join('.') : 'raíz'))),
     ).slice(0, 4);
     throw new Error(
-      `El manifest.json no cumple el formato compatible con Stremio/Nuvio (campos: ${fields.join(', ')}).`,
+      `El manifest.json no cumple el formato HTTP compatible con Stremio (campos: ${fields.join(', ')}).`,
     );
   }
   return { transportUrl, manifest: parsed.data };

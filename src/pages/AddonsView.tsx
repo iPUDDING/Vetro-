@@ -322,7 +322,7 @@ export function AddonsView() {
           <code className="text-xs px-1.5 py-0.5 rounded bg-white/10 text-white/95">
             manifest.json
           </code>{' '}
-          (Stremio / Nuvio). Puedes pegarlos por URL o explorar los directorios en vivo.
+          (protocolo HTTP de Stremio). Puedes pegarlos por URL o explorar los directorios en vivo.
         </p>
       </div>
 

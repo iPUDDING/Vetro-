@@ -1,6 +1,6 @@
 [package]
 name = "vetro-plus"
-version = "0.3.1"
+version = "0.3.2"
 description = "Vetro+ desktop media center"
 edition = "2021"
 rust-version = "1.95"

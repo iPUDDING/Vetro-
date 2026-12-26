@@ -4,7 +4,7 @@
 
 ## Forma recomendada (Git o GitHub Desktop)
 1. Crea un repositorio nuevo en `https://github.com/` (puede ser **Private**).
-2. Descomprime **`vetro-plus-github-v0.3.1.zip`**.
+2. Descomprime **`vetro-plus-github-v0.3.2.zip`**.
 3. Abre **GitHub Desktop** (o una terminal dentro de la carpeta):
    ```bat
    git init
@@ -16,7 +16,7 @@
    ```
 4. En GitHub, entra en **Actions → Compilar Vetro+ Windows (.exe / .msi) → Run workflow**.
    *(También se compila automáticamente en cada `push` a `main`.)*
-5. Cuando termine en verde (5–8 min), abre **Releases** en tu repositorio y descarga **`Vetro+_0.3.1_x64-setup.exe`**.
+5. Cuando termine en verde (5–8 min), abre **Releases** en tu repositorio y descarga **`Vetro+_0.3.2_x64-setup.exe`**.
 
 ## Verificaciones previas aplicadas a este paquete (`v0.3.0`)
 - Identidad y logo oficial **`Vetro+`** (`public/vetro-plus-logo.png`, `src-tauri/icons/icon.ico` + PNGs RGBA).
