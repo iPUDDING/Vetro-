@@ -67,6 +67,11 @@ pub fn execute_provider_source(
     let episode_js = episode.map_or_else(|| "null".to_owned(), |v| v.to_string());
 
     let json_result = context.with(|ctx| -> Result<String, String> {
+        ctx.eval::<(), _>(
+            "globalThis.console = Object.freeze({ log() {}, info() {}, warn() {}, error() {}, debug() {} });",
+        )
+        .map_err(|e| format!("No se pudo preparar la consola del proveedor: {e}"))?;
+
         ctx.eval::<(), _>("globalThis.module = { exports: {} }; globalThis.exports = module.exports;")
             .map_err(|e| format!("No se pudo preparar el proveedor: {e}"))?;
 
