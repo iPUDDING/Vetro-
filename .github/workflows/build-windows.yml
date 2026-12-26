@@ -6,7 +6,7 @@ on:
     branches: [main, master]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows:
@@ -43,16 +43,20 @@ jobs:
         shell: pwsh
         run: npx tauri build
 
-      - name: Publicar instalador .exe (NSIS)
-        uses: actions/upload-artifact@v4
-        with:
-          name: VetroPlus-Windows-Installer-EXE
-          path: src-tauri/target/release/bundle/nsis/*.exe
-          if-no-files-found: error
-
-      - name: Publicar instalador .msi
-        uses: actions/upload-artifact@v4
-        with:
-          name: VetroPlus-Windows-Installer-MSI
-          path: src-tauri/target/release/bundle/msi/*.msi
-          if-no-files-found: error
+      - name: Publicar .exe y .msi en GitHub Releases (sin consumir cuota de Artifacts)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $exe = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          if (-not $exe) { throw "No se encontró el instalador .exe" }
+          $tag = "v" + (Get-Content "package.json" | ConvertFrom-Json).version
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --target "${{ github.sha }}" --title "Vetro+ $tag" --notes "Instalador Windows compilado automáticamente desde GitHub Actions." --latest
+          }
+          gh release upload $tag $exe.FullName --clobber
+          if ($msi) {
+            gh release upload $tag $msi.FullName --clobber
+          }

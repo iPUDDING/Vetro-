@@ -141,9 +141,26 @@ export async function fetchAddonManifest(inputUrl: string): Promise<{
 }> {
   const transportUrl = normalizeManifestUrl(inputUrl);
   const raw = await fetchJsonWithTimeout(transportUrl);
-  const parsed = AddonManifestSchema.safeParse(raw);
+  // Some proxies/directories wrap the manifest inside { manifest: { ... } }
+  const candidate =
+    raw && typeof raw === 'object' && !Array.isArray(raw) && 'manifest' in raw && !('id' in raw)
+      ? (raw as { manifest: unknown }).manifest
+      : raw;
+
+  if (Array.isArray(candidate)) {
+    throw new Error(
+      'Esta URL devuelve una lista de complementos en lugar de un manifest.json individual.',
+    );
+  }
+
+  const parsed = AddonManifestSchema.safeParse(candidate);
   if (!parsed.success) {
-    throw new Error('El manifest.json no cumple el formato compatible con Stremio/Nuvio.');
+    const fields = Array.from(
+      new Set(parsed.error.issues.map((i) => (i.path.length > 0 ? i.path.join('.') : 'raíz'))),
+    ).slice(0, 4);
+    throw new Error(
+      `El manifest.json no cumple el formato compatible con Stremio/Nuvio (campos: ${fields.join(', ')}).`,
+    );
   }
   return { transportUrl, manifest: parsed.data };
 }

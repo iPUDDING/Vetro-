@@ -9,7 +9,7 @@
 2. Crea una cuenta gratuita en `https://github.com/` (si no tienes) y pulsa **New repository** (puedes dejarlo en **Private**).
 3. Sube todo el contenido (incluida la carpeta oculta `.github/workflows/build-windows.yml`; consulta `SUBIR_A_GITHUB.md` para usar GitHub Desktop o Git).
 4. Ve a la pestaña **Actions** → elige **Compilar Vetro+ Windows (.exe / .msi)** → pulsa **Run workflow**.
-5. Espera unos **5–8 minutos** a que termine en verde y descarga el artefacto **`VetroPlus-Windows-Installer-EXE`** (contiene `Vetro+_0.3.0_x64-setup.exe`).
+5. Espera unos **5–8 minutos** a que termine en verde y descarga el instalador **`Vetro+_0.3.1_x64-setup.exe`** desde la pestaña **Releases** de tu repositorio.
 
 ---
 

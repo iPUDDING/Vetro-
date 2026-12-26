@@ -5,8 +5,8 @@ export const APP_CONFIG = {
   name: 'Vetro+',
   slug: 'vetro-plus',
   tagline: 'Tu centro multimedia privado',
-  version: '0.3.0',
-  userAgent: 'VetroPlusDesktop/0.3.0',
+  version: '0.3.1',
+  userAgent: 'VetroPlusDesktop/0.3.1',
   // Kept for backwards compatibility so existing profiles/library are never lost.
   storageKey: 'vela_media_state_v1',
   defaultWatchedThreshold: 90,

@@ -114,50 +114,106 @@ export interface UserProfile {
 
 export const AddonResourceSchema = z.union([
   z.string().min(1),
-  z.object({
-    name: z.string().min(1),
-    types: z.array(z.string()).nullish(),
-    idPrefixes: z.array(z.string()).nullish(),
-  }),
+  z
+    .object({
+      name: z.string().min(1),
+      types: z
+        .array(z.unknown())
+        .nullish()
+        .transform((arr) => arr?.filter((x): x is string => typeof x === 'string' && x.length > 0)),
+      idPrefixes: z
+        .array(z.unknown())
+        .nullish()
+        .transform((arr) => arr?.filter((x): x is string => typeof x === 'string' && x.length > 0)),
+    })
+    .passthrough(),
 ]);
 
-export const AddonCatalogDefSchema = z.object({
-  type: z.string().min(1),
-  id: z.string().min(1),
-  name: z.string().nullish(),
-  extraSupported: z.array(z.string()).nullish(),
-  extraRequired: z.array(z.string()).nullish(),
-  extra: z
-    .array(
-      z.object({
-        name: z.string().min(1),
-        isRequired: z.boolean().nullish(),
-        options: z.array(z.string()).nullish(),
-        optionsLimit: z.number().nullish(),
-      }),
-    )
-    .nullish(),
-});
+export const AddonCatalogDefSchema = z
+  .object({
+    type: z.string().min(1),
+    id: z.string().min(1),
+    name: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? undefined : String(v))),
+    extraSupported: z
+      .array(z.unknown())
+      .nullish()
+      .transform((arr) => arr?.filter((x): x is string => typeof x === 'string')),
+    extraRequired: z
+      .array(z.unknown())
+      .nullish()
+      .transform((arr) => arr?.filter((x): x is string => typeof x === 'string')),
+    extra: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1),
+            isRequired: z.union([z.boolean(), z.number()]).nullish().transform((v) => Boolean(v)),
+            options: z
+              .array(z.unknown())
+              .nullish()
+              .transform((arr) =>
+                arr
+                  ?.filter((x) => typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean')
+                  .map(String),
+              ),
+            optionsLimit: z
+              .union([z.number(), z.string()])
+              .nullish()
+              .transform((v) => {
+                if (v == null) return undefined;
+                const n = Number(v);
+                return Number.isFinite(n) ? n : undefined;
+              }),
+          })
+          .passthrough(),
+      )
+      .nullish(),
+  })
+  .passthrough();
 
-export const AddonManifestSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  version: z.string().min(1),
-  description: z.string().nullish(),
-  logo: z.string().nullish(),
-  background: z.string().nullish(),
-  types: z.array(z.string()).nullish().transform((v) => v ?? ['movie']),
-  resources: z.array(AddonResourceSchema).nullish().transform((v) => v ?? []),
-  idPrefixes: z.array(z.string()).nullish(),
-  catalogs: z.array(AddonCatalogDefSchema).nullish().transform((v) => v ?? []),
-  behaviorHints: z
-    .object({
-      configurable: z.boolean().nullish(),
-      configurationRequired: z.boolean().nullish(),
-      adult: z.boolean().nullish(),
-    })
-    .nullish(),
-});
+export const AddonManifestSchema = z
+  .object({
+    id: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1)),
+    name: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1)),
+    version: z
+      .union([z.string(), z.number()])
+      .nullish()
+      .transform((v) => {
+        const s = v == null ? '' : String(v).trim();
+        return s || '1.0.0';
+      }),
+    description: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? undefined : String(v))),
+    logo: z.string().nullish(),
+    background: z.string().nullish(),
+    types: z
+      .array(z.unknown())
+      .nullish()
+      .transform((arr) => {
+        const clean = arr?.filter((x): x is string => typeof x === 'string' && x.length > 0) ?? [];
+        return clean.length > 0 ? clean : ['movie'];
+      }),
+    resources: z
+      .array(AddonResourceSchema)
+      .nullish()
+      .transform((v) => v ?? []),
+    idPrefixes: z
+      .array(z.unknown())
+      .nullish()
+      .transform((arr) => arr?.filter((x): x is string => typeof x === 'string' && x.length > 0)),
+    catalogs: z
+      .array(AddonCatalogDefSchema)
+      .nullish()
+      .transform((v) => v ?? []),
+    behaviorHints: z
+      .object({
+        configurable: z.union([z.boolean(), z.number(), z.string()]).nullish().transform((v) => v === true || v === 1 || v === 'true'),
+        configurationRequired: z.union([z.boolean(), z.number(), z.string()]).nullish().transform((v) => v === true || v === 1 || v === 'true'),
+        adult: z.union([z.boolean(), z.number(), z.string()]).nullish().transform((v) => v === true || v === 1 || v === 'true'),
+      })
+      .passthrough()
+      .nullish(),
+  })
+  .passthrough();
 
 export type AddonManifest = z.infer<typeof AddonManifestSchema>;
 
