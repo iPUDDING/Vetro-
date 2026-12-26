@@ -1,5 +1,6 @@
 mod lan_server;
 mod nuvio_manifest;
+mod nuvio_runtime;
 
 use std::path::PathBuf;
 use std::process::Command;
