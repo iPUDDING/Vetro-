@@ -3,7 +3,7 @@
 //! This first runtime milestone intentionally exposes no network, filesystem, process,
 //! module-loader, Node.js, browser, or Tauri APIs. Providers that require fetch/axios
 //! are not fully supported until the host-mediated HTTP bridge is implemented.
-use rquickjs::{Context, Runtime};
+use rquickjs::{Context, Runtime, Value};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -80,7 +80,7 @@ pub fn execute_provider_source(
 
         let invocation = format!(
             r#"
-            await (async () => {{
+            (async () => {{
               const exported = globalThis.module && globalThis.module.exports;
               const provider = exported && (exported.default || exported);
               const getStreams = provider && provider.getStreams;
@@ -93,9 +93,12 @@ pub fn execute_provider_source(
             "#
         );
 
-        let promise = ctx
-            .eval_promise(invocation)
+        let value = ctx
+            .eval::<Value, _>(invocation)
             .map_err(|e| format!("No se pudo iniciar getStreams(): {e}"))?;
+        let promise = value
+            .into_promise()
+            .ok_or_else(|| "getStreams() no devolvió una promesa válida.".to_owned())?;
         promise
             .finish::<String>()
             .map_err(|e| format!("El proveedor no pudo completar getStreams(): {e}"))
