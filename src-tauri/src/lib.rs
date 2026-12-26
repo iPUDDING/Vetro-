@@ -17,6 +17,17 @@ fn validate_nuvio_repository_manifest(
 }
 
 #[tauri::command]
+fn execute_nuvio_provider(
+    source: String,
+    tmdb_id: String,
+    media_type: String,
+    season: Option<u32>,
+    episode: Option<u32>,
+) -> Result<Vec<nuvio_runtime::NuvioStream>, String> {
+    nuvio_runtime::execute_provider_source(&source, &tmdb_id, &media_type, season, episode)
+}
+
+#[tauri::command]
 fn start_lan_media(
     path: String,
     state: State<'_, LanServerState>,
@@ -102,6 +113,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             validate_nuvio_repository_manifest,
+            execute_nuvio_provider,
             start_lan_media,
             revoke_lan_media,
             open_external_player
