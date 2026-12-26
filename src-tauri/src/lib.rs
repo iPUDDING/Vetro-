@@ -1,5 +1,7 @@
 mod lan_server;
 mod nuvio_manifest;
+mod nuvio_runtime;
+pub mod nuvio_http;
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -13,6 +15,21 @@ fn validate_nuvio_repository_manifest(
     manifest_json: String,
 ) -> Result<nuvio_manifest::NuvioManifestSummary, String> {
     nuvio_manifest::validate_manifest_json(&manifest_json)
+}
+
+#[tauri::command]
+async fn execute_nuvio_provider(
+    source: String,
+    tmdb_id: String,
+    media_type: String,
+    season: Option<u32>,
+    episode: Option<u32>,
+) -> Result<Vec<nuvio_runtime::NuvioStream>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        nuvio_runtime::execute_provider_source(&source, &tmdb_id, &media_type, season, episode)
+    })
+    .await
+    .map_err(|e| format!("No se pudo completar la ejecución del proveedor: {e}"))?
 }
 
 #[tauri::command]
@@ -101,6 +118,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             validate_nuvio_repository_manifest,
+            execute_nuvio_provider,
             start_lan_media,
             revoke_lan_media,
             open_external_player
