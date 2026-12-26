@@ -265,11 +265,13 @@ fn is_public_ip(ip: IpAddr) -> bool {
                 return false;
             }
             // Reject IPv6 documentation, benchmarking, Teredo, 6to4, and NAT64 ranges.
-            if (segments[0] == 0x2001 && segments[1] == 0x0db8)
-                || (segments[0] == 0x2001 && segments[1] == 0x0002)
-                || (segments[0] == 0x2001 && segments[1] == 0x0000)
+            if segments[..6].iter().all(|segment| *segment == 0)
+                || (segments[0] == 0x2001 && segments[1] <= 0x01ff)
+                || (segments[0] == 0x2001 && segments[1] == 0x0db8)
                 || (segments[0] == 0x2002)
-                || (segments[0] == 0x0064 && segments[1] == 0xff9b)
+                || (segments[0] == 0x0064
+                    && segments[1] == 0xff9b
+                    && (segments[2] == 0 || segments[2] == 1))
             {
                 return false;
             }
@@ -346,7 +348,8 @@ mod tests {
         for ip in [
             "::", "::1", "fc00::1", "fe80::1", "ff02::1",
             "2001:db8::1", "2001:2::1", "2001:0::1", "2002::1",
-            "::ffff:127.0.0.1", "64:ff9b::127.0.0.1",
+            "::ffff:127.0.0.1", "::8.8.8.8", "64:ff9b::127.0.0.1",
+            "64:ff9b:1::808:808",
         ] {
             assert!(!is_public_ip(ip.parse().unwrap()), "accepted {ip}");
         }
