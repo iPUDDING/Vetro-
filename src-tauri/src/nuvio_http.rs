@@ -81,7 +81,6 @@ pub fn request(
     }
 
     let mut current_url = parse_and_validate_url(raw_url)?;
-    let original_method = method.clone();
     let mut current_method = method;
     let mut current_body = body.map(str::to_owned);
     let mut current_headers = safe_headers;
@@ -163,7 +162,6 @@ pub fn request(
             })
             .collect();
 
-        let _ = original_method; // retained to make redirect method handling explicit.
         return Ok(HttpResponse {
             status: status.as_u16(),
             ok: status.is_success(),
@@ -213,20 +211,21 @@ fn parse_and_validate_url(raw: &str) -> Result<Url, String> {
 }
 
 fn resolve_public_host(url: &Url) -> Result<(String, Vec<SocketAddr>), String> {
-    let host = url
-        .host_str()
-        .ok_or_else(|| "La URL no contiene un host.".to_owned())?
-        .to_ascii_lowercase();
+    let parsed_host = url.host().ok_or_else(|| "La URL no contiene un host.".to_owned())?;
     let port = url.port_or_known_default().unwrap_or(443);
 
-    let addresses: Vec<SocketAddr> = if let Ok(ip) = host.parse::<IpAddr>() {
-        vec![SocketAddr::new(ip, 0)]
-    } else {
-        (host.as_str(), port)
-            .to_socket_addrs()
-            .map_err(|_| "No se pudo resolver el dominio del proveedor.".to_owned())?
-            .map(|address| SocketAddr::new(address.ip(), 0))
-            .collect()
+    let (host, addresses): (String, Vec<SocketAddr>) = match parsed_host {
+        url::Host::Ipv4(ip) => (ip.to_string(), vec![SocketAddr::new(IpAddr::V4(ip), 0)]),
+        url::Host::Ipv6(ip) => (ip.to_string(), vec![SocketAddr::new(IpAddr::V6(ip), 0)]),
+        url::Host::Domain(domain) => {
+            let host = domain.to_ascii_lowercase();
+            let addresses = (host.as_str(), port)
+                .to_socket_addrs()
+                .map_err(|_| "No se pudo resolver el dominio del proveedor.".to_owned())?
+                .map(|address| SocketAddr::new(address.ip(), 0))
+                .collect();
+            (host, addresses)
+        }
     };
 
     if addresses.is_empty() {
