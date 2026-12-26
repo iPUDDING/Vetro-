@@ -1,6 +1,7 @@
 import {
   Activity,
   CheckCircle2,
+  Code2,
   ExternalLink,
   Globe,
   Loader2,
@@ -20,11 +21,16 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   fetchAddonManifest,
   fetchCommunityAddonsDirectory,
+  fetchManifestAuto,
   fetchOfficialAddonsDirectory,
   getConfigureUrl,
   getResourceNames,
   testAddonConnection,
 } from '../lib/addonClient';
+import {
+  createDemoNuvioRepo,
+  testNuvioScraper,
+} from '../lib/nuvioClient';
 import { fetchJellyfinItems, testJellyfinServer } from '../lib/jellyfinClient';
 import {
   fetchM3uFromUrl,
@@ -32,9 +38,9 @@ import {
   parseM3uPlaylist,
 } from '../lib/m3uParser';
 import { useApp } from '../state/store';
-import type { DirectoryAddonEntry, InstalledAddon } from '../types/media';
+import type { DirectoryAddonEntry, InstalledAddon, InstalledNuvioRepo, NuvioScraper } from '../types/media';
 
-type AddonsTab = 'installed' | 'official' | 'community' | 'server' | 'm3u';
+type AddonsTab = 'installed' | 'plugins' | 'official' | 'community' | 'server' | 'm3u';
 type ResourceFilter = 'all' | 'catalog' | 'meta' | 'stream' | 'subtitles';
 
 interface TestResult {
@@ -51,6 +57,9 @@ export function AddonsView() {
     removeAddon,
     toggleAddonForProfile,
     toggleAddonTrust,
+    installNuvioRepo,
+    removeNuvioRepo,
+    toggleNuvioScraper,
     addCustomItem,
   } = useApp();
 
@@ -136,16 +145,31 @@ export function AddonsView() {
     setSuccess(null);
     setLoading(true);
     try {
-      const { transportUrl, manifest } = await fetchAddonManifest(url);
-      installAddon(transportUrl, manifest);
+      const res = await fetchManifestAuto(url);
       setUrl('');
-      const configNote = manifest.behaviorHints?.configurationRequired
-        ? ' Este complemento requiere configuración previa desde su botón "Configurar".'
-        : '';
-      setSuccess(
-        `Complemento "${manifest.name}" v${manifest.version} instalado.${configNote}`,
-      );
-      setTab('installed');
+      if (res.kind === 'nuvio') {
+        installNuvioRepo({
+          id: res.id,
+          manifestUrl: res.manifestUrl,
+          baseUrl: res.baseUrl,
+          manifest: res.manifest,
+          installedAt: new Date().toISOString(),
+          disabledScraperIds: [],
+        });
+        setSuccess(
+          `Repositorio Nuvio "${res.manifest.name}" v${res.manifest.version} instalado (${res.manifest.scrapers.length} scrapers).`,
+        );
+        setTab('plugins');
+      } else {
+        installAddon(res.transportUrl, res.manifest);
+        const configNote = res.manifest.behaviorHints?.configurationRequired
+          ? ' Este complemento requiere configuración previa desde su botón "Configurar".'
+          : '';
+        setSuccess(
+          `Complemento Stremio "${res.manifest.name}" v${res.manifest.version} instalado.${configNote}`,
+        );
+        setTab('installed');
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'No se pudo instalar el complemento desde esa dirección.',
@@ -189,6 +213,27 @@ export function AddonsView() {
           loading: false,
           ok: false,
           text: err instanceof Error ? err.message : 'Error al probar el complemento.',
+        },
+      }));
+    }
+  };
+
+  const handleTestNuvioScraper = async (repo: InstalledNuvioRepo, scraper: NuvioScraper) => {
+    const key = `${repo.id}:${scraper.id}`;
+    setTestResults((prev) => ({ ...prev, [key]: { loading: true } }));
+    try {
+      const res = await testNuvioScraper(repo, scraper);
+      setTestResults((prev) => ({
+        ...prev,
+        [key]: { loading: false, ok: res.ok, text: res.summary },
+      }));
+    } catch (err) {
+      setTestResults((prev) => ({
+        ...prev,
+        [key]: {
+          loading: false,
+          ok: false,
+          text: err instanceof Error ? err.message : 'Error al probar el plugin.',
         },
       }));
     }
@@ -318,11 +363,12 @@ export function AddonsView() {
       <div>
         <h1 className="font-editorial text-3xl sm:text-4xl font-normal tracking-tight text-white">Complementos</h1>
         <p className="text-sm text-slate-400">
-          Instala complementos oficiales o de la comunidad compatibles con el protocolo abierto{' '}
+          Instala addons HTTP de <strong className="text-white/90">Stremio</strong> o repositorios de plugins JS de{' '}
+          <strong className="text-white/90">Nuvio</strong> mediante{' '}
           <code className="text-xs px-1.5 py-0.5 rounded bg-white/10 text-white/95">
             manifest.json
-          </code>{' '}
-          (protocolo HTTP de Stremio). Puedes pegarlos por URL o explorar los directorios en vivo.
+          </code>
+          . Vetro+ detecta automáticamente el tipo.
         </p>
       </div>
 
@@ -332,7 +378,7 @@ export function AddonsView() {
         className="rounded-2xl bg-white/[0.045] backdrop-blur-xl border border-white/[0.08] p-5 flex flex-col gap-3"
       >
         <label htmlFor="addon-url" className="text-sm font-medium text-slate-100">
-          Instalar complemento por URL o enlace stremio://
+          Instalar addon de Stremio o repositorio de plugins Nuvio por URL
         </label>
         <div className="flex flex-col sm:flex-row gap-2">
           <input
@@ -387,6 +433,18 @@ export function AddonsView() {
         >
           <Puzzle className="w-3.5 h-3.5" />
           Instalados ({state.installedAddons.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('plugins')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors ${
+            tab === 'plugins'
+              ? 'bg-white text-[#0F1116] border-white'
+              : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08]'
+          }`}
+        >
+          <Code2 className="w-3.5 h-3.5" />
+          Plugins Nuvio ({state.installedNuvioRepos.length})
         </button>
         <button
           type="button"
@@ -599,6 +657,176 @@ export function AddonsView() {
                   </article>
                 );
               })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Nuvio JS Plugins Tab */}
+      {tab === 'plugins' && (
+        <section className="flex flex-col gap-4">
+          <div className="rounded-2xl bg-violet-500/[0.07] border border-violet-400/20 p-4 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Code2 className="w-4 h-4 text-violet-300 shrink-0" />
+                <h2 className="text-sm font-semibold text-white">
+                  Plugins de Nuvio (scrapers JavaScript aislados)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const demo = createDemoNuvioRepo();
+                  installNuvioRepo(demo);
+                  setSuccess('Repositorio Demo de Nuvio instalado correctamente.');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#0F1116] hover:bg-white/90 text-xs font-semibold transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Instalar Demo
+              </button>
+            </div>
+            <p className="text-xs text-white/70 leading-relaxed">
+              A diferencia de un addon HTTP de Stremio (que corre en un servidor remoto y aporta
+              catálogo, fichas, subtítulos y streams usando IDs de IMDb o propios), un plugin de
+              Nuvio es un archivo JS que corre en tu dispositivo dentro de un{' '}
+              <strong className="text-white/90">Web Worker aislado</strong> (sin acceso al DOM ni a
+              tus datos), recibe el <strong className="text-white/90">ID de TMDB</strong> y devuelve
+              solo streams mediante <code className="text-violet-200">getStreams(tmdbId, mediaType, season, episode)</code>.
+            </p>
+          </div>
+
+          {state.installedNuvioRepos.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-10 text-center flex flex-col items-center gap-3">
+              <Code2 className="w-8 h-8 text-slate-500" />
+              <p className="text-sm text-slate-300">
+                Todavía no instalaste repositorios de plugins Nuvio.
+              </p>
+              <p className="text-xs text-slate-500 max-w-md">
+                Pega la URL de un <code className="text-slate-300">manifest.json</code> con la lista{' '}
+                <code className="text-slate-300">scrapers</code> arriba o instala el plugin Demo
+                para probar la ejecución aislada.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {state.installedNuvioRepos.map((repo) => (
+                <article
+                  key={repo.id}
+                  className="rounded-2xl bg-white/[0.045] backdrop-blur-xl border border-white/[0.1] p-4 flex flex-col gap-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-semibold text-slate-100">
+                          {repo.manifest.name}
+                        </h3>
+                        <span className="text-[11px] font-mono text-slate-400">
+                          v{repo.manifest.version}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-violet-400/15 text-violet-200 border border-violet-400/25 text-[10px] font-semibold">
+                          {repo.manifest.scrapers.length}{' '}
+                          {repo.manifest.scrapers.length === 1 ? 'scraper' : 'scrapers'}
+                        </span>
+                      </div>
+                      {repo.manifest.description && (
+                        <p className="text-xs text-slate-400 mt-1">{repo.manifest.description}</p>
+                      )}
+                      <p className="text-[11px] text-slate-500 mt-1 truncate font-mono">
+                        {repo.manifestUrl}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeNuvioRepo(repo.id)}
+                      aria-label={`Quitar ${repo.manifest.name}`}
+                      className="p-2 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-2 pt-1">
+                    {repo.manifest.scrapers.map((scraper) => {
+                      const disabled =
+                        scraper.enabled === false || repo.disabledScraperIds.includes(scraper.id);
+                      const testKey = `${repo.id}:${scraper.id}`;
+                      const testState = testResults[testKey];
+                      return (
+                        <div
+                          key={scraper.id}
+                          className={`rounded-xl border p-3 flex flex-col gap-2 transition-colors ${
+                            disabled
+                              ? 'bg-black/20 border-white/[0.05] opacity-70'
+                              : 'bg-black/30 border-white/[0.08]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-medium text-slate-100">
+                                  {scraper.name}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500">
+                                  v{scraper.version}
+                                </span>
+                                {scraper.supportedTypes.map((t) => (
+                                  <span
+                                    key={t}
+                                    className="px-1.5 py-0.5 rounded bg-violet-400/10 text-violet-300 border border-violet-400/20 text-[10px]"
+                                  >
+                                    {t}
+                                  </span>
+                                ))}
+                              </div>
+                              <p className="text-[11px] font-mono text-slate-500 truncate mt-0.5">
+                                {scraper.filename}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                disabled={testState?.loading}
+                                onClick={() => handleTestNuvioScraper(repo, scraper)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-slate-200 disabled:opacity-50"
+                              >
+                                {testState?.loading ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Activity className="w-3.5 h-3.5 text-white/90" />
+                                )}
+                                Probar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleNuvioScraper(repo.id, scraper.id)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                                  disabled
+                                    ? 'bg-white/[0.05] text-slate-300 border-white/15 hover:bg-white/[0.1]'
+                                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30 hover:bg-emerald-500/25'
+                                }`}
+                              >
+                                {disabled ? 'Activar' : 'Activo'}
+                              </button>
+                            </div>
+                          </div>
+                          {testState && !testState.loading && testState.text && (
+                            <p
+                              className={`text-xs rounded-lg px-3 py-2 border ${
+                                testState.ok
+                                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                                  : 'bg-rose-500/10 border-rose-500/25 text-rose-300'
+                              }`}
+                            >
+                              {testState.text}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </article>
+              ))}
             </div>
           )}
         </section>

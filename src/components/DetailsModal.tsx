@@ -22,6 +22,11 @@ import {
   fetchAddonStreams,
   fetchAddonSubtitles,
 } from '../lib/addonClient';
+import {
+  buildNuvioArgs,
+  fetchNuvioScraperStreams,
+  scraperSupportsType,
+} from '../lib/nuvioClient';
 import { startCastSession } from '../lib/chromecast';
 import { formatDuration, formatMinutes, progressKey } from '../lib/format';
 import { getUserRating, setUserRating } from '../lib/homePrefs';
@@ -45,6 +50,7 @@ interface DetailsModalProps {
 interface AddonGroupState {
   addonId: string;
   addonName: string;
+  sourceKind?: 'stremio' | 'nuvio';
   loading: boolean;
   error: string | null;
   streams: StreamSource[];
@@ -194,19 +200,47 @@ export function DetailsModal({ item, onClose, onPlay }: DetailsModalProps) {
         addonSupportsResource(addon.manifest, 'stream', mergedItem.type, queryLookupId),
     );
 
-    if (enabledStreamAddons.length === 0) {
-      setAddonGroups([]);
-    } else {
-      setAddonGroups(
-        enabledStreamAddons.map((addon) => ({
-          addonId: addon.id,
-          addonName: addon.manifest.name,
-          loading: true,
-          error: null,
-          streams: [],
+    const nuvioArgs = buildNuvioArgs(
+      mergedItem,
+      queryLookupId,
+      selectedEpisode?.season,
+      selectedEpisode?.episode,
+    );
+    const enabledNuvioScrapers = state.installedNuvioRepos.flatMap((repo) =>
+      repo.manifest.scrapers
+        .filter(
+          (scraper) =>
+            scraper.enabled !== false &&
+            !repo.disabledScraperIds.includes(scraper.id) &&
+            scraperSupportsType(scraper, nuvioArgs.mediaType),
+        )
+        .map((scraper) => ({
+          groupId: `${repo.id}:${scraper.id}`,
+          repo,
+          scraper,
         })),
-      );
-    }
+    );
+
+    const initialGroups: AddonGroupState[] = [
+      ...enabledStreamAddons.map((addon) => ({
+        addonId: addon.id,
+        addonName: addon.manifest.name,
+        sourceKind: 'stremio' as const,
+        loading: true,
+        error: null,
+        streams: [],
+      })),
+      ...enabledNuvioScrapers.map(({ groupId, scraper }) => ({
+        addonId: groupId,
+        addonName: scraper.name,
+        sourceKind: 'nuvio' as const,
+        loading: true,
+        error: null,
+        streams: [],
+      })),
+    ];
+
+    setAddonGroups(initialGroups);
 
     let cancelled = false;
 
@@ -239,6 +273,35 @@ export function DetailsModal({ item, onClose, onPlay }: DetailsModalProps) {
         });
     }
 
+    for (const { groupId, repo, scraper } of enabledNuvioScrapers) {
+      fetchNuvioScraperStreams(repo, scraper, nuvioArgs)
+        .then((rawStreams) => {
+          if (cancelled) return;
+          const { streams, removedCount } = dedupeAndSortStreams(rawStreams);
+          setAddonGroups((prev) =>
+            prev.map((g) =>
+              g.addonId === groupId
+                ? { ...g, loading: false, streams, removedDupes: removedCount, error: null }
+                : g,
+            ),
+          );
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setAddonGroups((prev) =>
+            prev.map((g) =>
+              g.addonId === groupId
+                ? {
+                    ...g,
+                    loading: false,
+                    error: err instanceof Error ? err.message : 'Error al ejecutar el plugin.',
+                  }
+                : g,
+            ),
+          );
+        });
+    }
+
     // Fetch subtitles in parallel without blocking stream list
     const subAddons = state.installedAddons.filter(
       (addon) =>
@@ -261,7 +324,7 @@ export function DetailsModal({ item, onClose, onPlay }: DetailsModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [activeVideoId, queryLookupId, mergedItem.type, state.installedAddons, activeProfile.disabledAddonIds]);
+  }, [activeVideoId, queryLookupId, mergedItem.type, mergedItem.tmdbId, selectedEpisode?.season, selectedEpisode?.episode, state.installedAddons, state.installedNuvioRepos, activeProfile.disabledAddonIds]);
 
   const builtinOrLocalStreams = useMemo<StreamSource[]>(() => {
     if (selectedEpisode?.streams?.length) return selectedEpisode.streams;
@@ -786,7 +849,16 @@ export function DetailsModal({ item, onClose, onPlay }: DetailsModalProps) {
                   className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3 flex flex-col gap-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-sky-300">{group.addonName}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`text-xs font-semibold ${group.sourceKind === 'nuvio' ? 'text-violet-300' : 'text-sky-300'}`}>
+                        {group.addonName}
+                      </span>
+                      {group.sourceKind === 'nuvio' && (
+                        <span className="px-1.5 py-0.5 rounded bg-violet-400/15 border border-violet-400/25 text-[10px] font-medium text-violet-200">
+                          Plugin Nuvio
+                        </span>
+                      )}
+                    </div>
                     {group.loading ? (
                       <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
                         <Loader2 className="w-3 h-3 animate-spin" />

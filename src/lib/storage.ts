@@ -55,6 +55,7 @@ export function createDefaultState(): AppState {
     activeProfileId: defaultProfile.id,
     profiles: [defaultProfile],
     installedAddons: [],
+    installedNuvioRepos: [],
     customItems: [],
   };
 }

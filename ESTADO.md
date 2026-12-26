@@ -106,3 +106,11 @@
 
 ### Para continuar en otro chat
 Pega el prompt DevMind, este `ESTADO.md` y los archivos que vayas a modificar.
+
+- **Sistema unificado de Addons Stremio + Plugins Nuvio (agregado sobre v0.3.2):**
+  - `src/types/media.ts`: soporte explícito para `config` en `AddonManifestSchema` (Stremio), campo opcional `tmdbId` en `MediaItem`, y nuevos esquemas Zod `NuvioScraperSchema`, `NuvioPluginManifestSchema`, `NuvioStreamItemSchema` + `installedNuvioRepos` (con `.default([])` compatible con respaldos anteriores).
+  - `src/lib/nuvioClient.ts` *(nuevo)*: parser y validador de repositorios de plugins Nuvio (`name`, `version`, `scrapers`), resolución segura de rutas (sin `..`), caché de código con límite de 256 KB, ejecución aislada en **Web Worker** (`module.exports = { getStreams }`, sin `importScripts` ni `require`, timeout de 12 s), mapeo `movie`/`tv` + parsing de `season`/`episode` y repositorio **Demo** local listo para probar.
+  - `src/lib/addonClient.ts`: nuevo `fetchManifestAuto()` que detecta automáticamente si una URL corresponde a un addon HTTP de Stremio o a un repositorio de plugins Nuvio.
+  - `src/state/store.tsx` y `src/lib/storage.ts`: acciones `installNuvioRepo`, `removeNuvioRepo`, `toggleNuvioScraper` con persistencia en `localStorage`.
+  - `src/pages/AddonsView.tsx`: instalador unificado con detección automática y nueva pestaña **Plugins Nuvio** (toggle por scraper, botón **Probar**, botón **Instalar Demo** y resumen de diferencias).
+  - `src/components/DetailsModal.tsx`: consulta en paralelo los scrapers Nuvio activos compatibles con `movie`/`tv` y agrupa sus streams con la insignia `Plugin Nuvio`.

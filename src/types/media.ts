@@ -53,6 +53,7 @@ export interface IntroMarker {
 export interface MediaItem {
   id: string;
   imdbId?: string;
+  tmdbId?: string;
   type: MediaType;
   title: string;
   year?: number;
@@ -204,6 +205,20 @@ export const AddonManifestSchema = z
       .array(AddonCatalogDefSchema)
       .nullish()
       .transform((v) => v ?? []),
+    config: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1),
+            type: z.string().min(1),
+            title: z.string().nullish(),
+            default: z.unknown().optional(),
+            required: z.boolean().nullish(),
+            options: z.array(z.string()).nullish(),
+          })
+          .passthrough(),
+      )
+      .nullish(),
     behaviorHints: z
       .object({
         configurable: z.union([z.boolean(), z.number(), z.string()]).nullish().transform((v) => v === true || v === 1 || v === 'true'),
@@ -230,6 +245,77 @@ export interface DirectoryAddonEntry {
   manifest: AddonManifest;
   source: 'official' | 'community';
 }
+
+export const NuvioScraperSchema = z
+  .object({
+    id: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1)),
+    name: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1)),
+    version: z
+      .union([z.string(), z.number()])
+      .nullish()
+      .transform((v) => {
+        const s = v == null ? '' : String(v).trim();
+        return s || '1.0.0';
+      }),
+    filename: z.string().trim().min(1),
+    supportedTypes: z
+      .array(z.unknown())
+      .nullish()
+      .transform((arr) => {
+        const clean = arr?.filter((x): x is string => typeof x === 'string' && x.length > 0) ?? [];
+        return clean.length > 0 ? clean : ['movie', 'tv'];
+      }),
+    enabled: z
+      .union([z.boolean(), z.number(), z.string()])
+      .nullish()
+      .transform((v) => {
+        if (v === undefined || v === null) return true;
+        return v === true || v === 1 || v === 'true';
+      }),
+    description: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? undefined : String(v))),
+    logo: z.string().nullish(),
+    languages: z.array(z.string()).nullish(),
+  })
+  .passthrough();
+
+export type NuvioScraper = z.infer<typeof NuvioScraperSchema>;
+
+export const NuvioPluginManifestSchema = z
+  .object({
+    name: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1)),
+    version: z
+      .union([z.string(), z.number()])
+      .nullish()
+      .transform((v) => {
+        const s = v == null ? '' : String(v).trim();
+        return s || '1.0.0';
+      }),
+    scrapers: z.array(NuvioScraperSchema).min(1),
+    description: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? undefined : String(v))),
+  })
+  .passthrough();
+
+export type NuvioPluginManifest = z.infer<typeof NuvioPluginManifestSchema>;
+
+export interface InstalledNuvioRepo {
+  id: string;
+  manifestUrl: string;
+  baseUrl: string;
+  manifest: NuvioPluginManifest;
+  installedAt: string;
+  disabledScraperIds: string[];
+}
+
+export const NuvioStreamItemSchema = z
+  .object({
+    name: z.string().nullish(),
+    title: z.string().nullish(),
+    url: z.string().nullish(),
+    quality: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? undefined : String(v))),
+    externalUrl: z.string().nullish(),
+    type: z.string().nullish(),
+  })
+  .passthrough();
 
 export const AddonMetaPreviewSchema = z.object({
   id: z.string().min(1).nullish(),
@@ -366,10 +452,23 @@ export const AppStateSchema = z.object({
       trustedForEvents: z.boolean(),
     }),
   ),
+  installedNuvioRepos: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        manifestUrl: z.string().min(1),
+        baseUrl: z.string().min(1),
+        manifest: NuvioPluginManifestSchema,
+        installedAt: z.string(),
+        disabledScraperIds: z.array(z.string()).default([]),
+      }),
+    )
+    .default([]),
   customItems: z.array(
     z.object({
       id: z.string().min(1),
       imdbId: z.string().optional(),
+      tmdbId: z.string().optional(),
       type: z.enum(['movie', 'series', 'channel', 'local']),
       title: z.string().min(1),
       year: z.number().optional(),
@@ -420,5 +519,6 @@ export interface AppState {
   activeProfileId: string;
   profiles: UserProfile[];
   installedAddons: InstalledAddon[];
+  installedNuvioRepos: InstalledNuvioRepo[];
   customItems: MediaItem[];
 }

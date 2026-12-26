@@ -10,9 +10,11 @@ import {
   type InstalledAddon,
   type MediaItem,
   type MediaType,
+  type NuvioPluginManifest,
   type StreamSource,
   type SubtitleTrack,
 } from '../types/media';
+import { isNuvioManifestObject, parseNuvioManifest } from './nuvioClient';
 import {
   detectStreamFormat,
   isSafeHttpOrBlobUrl,
@@ -162,7 +164,7 @@ export async function fetchAddonManifest(inputUrl: string): Promise<{
       !Array.isArray(obj.catalogs);
     if (looksLikeScraperRepo) {
       throw new Error(
-        'Este manifest.json es un repositorio de scrapers JavaScript (plugins de Nuvio), no un complemento HTTP de Stremio. Por seguridad, Vetro+ no ejecuta scripts JS externos. Usa un complemento HTTP compatible con Stremio, tu servidor Jellyfin/Emby o listas M3U.',
+        'Este manifest.json es un repositorio de plugins de Nuvio (scrapers JS). Instálalo desde la pestaña "Plugins Nuvio".',
       );
     }
 
@@ -193,6 +195,73 @@ export async function fetchAddonManifest(inputUrl: string): Promise<{
     );
   }
   return { transportUrl, manifest: parsed.data };
+}
+
+export type AutoManifestResult =
+  | {
+      kind: 'stremio';
+      transportUrl: string;
+      manifest: AddonManifest;
+    }
+  | {
+      kind: 'nuvio';
+      id: string;
+      manifestUrl: string;
+      baseUrl: string;
+      manifest: NuvioPluginManifest;
+    };
+
+/**
+ * Fetches a manifest.json URL and automatically detects whether it is a
+ * Stremio HTTP addon manifest or a Nuvio JS scraper repository manifest.
+ */
+export async function fetchManifestAuto(inputUrl: string): Promise<AutoManifestResult> {
+  const transportUrl = normalizeManifestUrl(inputUrl);
+  const raw = await fetchJsonWithTimeout(transportUrl);
+  const candidate =
+    raw && typeof raw === 'object' && !Array.isArray(raw) && 'manifest' in raw && !('id' in raw)
+      ? (raw as { manifest: unknown }).manifest
+      : raw;
+
+  if (Array.isArray(candidate)) {
+    throw new Error(
+      'Esta URL devuelve una lista de complementos en lugar de un manifest.json individual.',
+    );
+  }
+
+  if (isNuvioManifestObject(candidate)) {
+    const repo = parseNuvioManifest(transportUrl, candidate);
+    return { kind: 'nuvio', ...repo };
+  }
+
+  if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+    const obj = candidate as Record<string, unknown>;
+    if (
+      !('id' in obj && obj.id) &&
+      typeof obj.name === 'string' &&
+      obj.name.trim().length > 0 &&
+      (Array.isArray(obj.resources) || Array.isArray(obj.catalogs))
+    ) {
+      const parsedUrl = new URL(transportUrl);
+      const slug = `${parsedUrl.hostname}${parsedUrl.pathname}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+        .slice(0, 64);
+      obj.id = slug ? `addon.${slug}` : 'addon.custom';
+    }
+  }
+
+  const parsed = AddonManifestSchema.safeParse(candidate);
+  if (!parsed.success) {
+    const fields = Array.from(
+      new Set(parsed.error.issues.map((i) => (i.path.length > 0 ? i.path.join('.') : 'raíz'))),
+    ).slice(0, 4);
+    throw new Error(
+      `El manifest.json no coincide con el formato de Stremio ni con el de plugins Nuvio (campos: ${fields.join(', ')}).`,
+    );
+  }
+  return { kind: 'stremio', transportUrl, manifest: parsed.data };
 }
 
 const RawDirectoryEntrySchema = z.object({

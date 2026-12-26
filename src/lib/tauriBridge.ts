@@ -64,38 +64,3 @@ export async function listenDeepLinks(onUrls: (urls: string[]) => void): Promise
     }
   });
 }
-
-export interface NuvioProviderSummary {
-  id: string;
-  name: string;
-  description: string;
-  version: string;
-  author: string;
-  supportedTypes: Array<'movie' | 'tv'>;
-  filename: string;
-  enabled: boolean;
-  contentLanguage: string[];
-}
-
-export interface NuvioManifestSummary {
-  name: string;
-  version: string;
-  providers: NuvioProviderSummary[];
-}
-
-/**
- * Validates repository metadata in the native backend.
- * This does not download or execute provider JavaScript.
- */
-export async function validateNuvioRepositoryManifest(
-  manifestJson: string,
-): Promise<NuvioManifestSummary> {
-  const internals = getInternals();
-  if (!internals) {
-    throw new Error('La validación de manifiestos Nuvio requiere la app de escritorio (Tauri 2).');
-  }
-  return internals.invoke<NuvioManifestSummary>(
-    'validate_nuvio_repository_manifest',
-    { manifestJson },
-  );
-}

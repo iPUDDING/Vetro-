@@ -21,6 +21,7 @@ import type {
   AddonManifest,
   AppState,
   InstalledAddon,
+  InstalledNuvioRepo,
   LibraryStatus,
   MediaItem,
   SubtitlePreferences,
@@ -64,6 +65,9 @@ interface AppContextValue {
   removeAddon: (addonId: string) => void;
   toggleAddonForProfile: (addonId: string) => void;
   toggleAddonTrust: (addonId: string) => void;
+  installNuvioRepo: (repo: InstalledNuvioRepo) => InstalledNuvioRepo;
+  removeNuvioRepo: (repoId: string) => void;
+  toggleNuvioScraper: (repoId: string, scraperId: string) => void;
   addCustomItem: (item: MediaItem) => void;
   removeCustomItem: (itemId: string) => void;
   addRecentSearch: (query: string) => void;
@@ -498,6 +502,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const installNuvioRepo = useCallback((repo: InstalledNuvioRepo) => {
+    setState((prev) => ({
+      ...prev,
+      installedNuvioRepos: [
+        repo,
+        ...prev.installedNuvioRepos.filter(
+          (r) => r.id !== repo.id && r.manifestUrl !== repo.manifestUrl,
+        ),
+      ],
+    }));
+    return repo;
+  }, []);
+
+  const removeNuvioRepo = useCallback((repoId: string) => {
+    setState((prev) => ({
+      ...prev,
+      installedNuvioRepos: prev.installedNuvioRepos.filter((r) => r.id !== repoId),
+    }));
+  }, []);
+
+  const toggleNuvioScraper = useCallback((repoId: string, scraperId: string) => {
+    setState((prev) => ({
+      ...prev,
+      installedNuvioRepos: prev.installedNuvioRepos.map((repo) => {
+        if (repo.id !== repoId) return repo;
+        const disabled = repo.disabledScraperIds.includes(scraperId);
+        return {
+          ...repo,
+          disabledScraperIds: disabled
+            ? repo.disabledScraperIds.filter((id) => id !== scraperId)
+            : [...repo.disabledScraperIds, scraperId],
+        };
+      }),
+    }));
+  }, []);
+
   const addCustomItem = useCallback((item: MediaItem) => {
     setState((prev) => ({
       ...prev,
@@ -591,6 +631,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       removeAddon,
       toggleAddonForProfile,
       toggleAddonTrust,
+      installNuvioRepo,
+      removeNuvioRepo,
+      toggleNuvioScraper,
       addCustomItem,
       removeCustomItem,
       addRecentSearch,
@@ -629,6 +672,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       removeAddon,
       toggleAddonForProfile,
       toggleAddonTrust,
+      installNuvioRepo,
+      removeNuvioRepo,
+      toggleNuvioScraper,
       addCustomItem,
       removeCustomItem,
       addRecentSearch,

@@ -1,5 +1,4 @@
 mod lan_server;
-mod nuvio_manifest;
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -7,13 +6,6 @@ use std::process::Command;
 use lan_server::{LanMediaHandle, LanServerState};
 use tauri::{Emitter, State};
 use tauri_plugin_deep_link::DeepLinkExt;
-
-#[tauri::command]
-fn validate_nuvio_repository_manifest(
-    manifest_json: String,
-) -> Result<nuvio_manifest::NuvioManifestSummary, String> {
-    nuvio_manifest::validate_manifest_json(&manifest_json)
-}
 
 #[tauri::command]
 fn start_lan_media(
@@ -100,7 +92,6 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            validate_nuvio_repository_manifest,
             start_lan_media,
             revoke_lan_media,
             open_external_player
