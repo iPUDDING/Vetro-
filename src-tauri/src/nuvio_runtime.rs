@@ -1,4 +1,4 @@
-//! Sandboxed JavaScript execution foundation for Nuvio-style CommonJS providers.
+//! Isolated JavaScript execution foundation for Nuvio-style CommonJS providers.
 //!
 //! This first runtime milestone intentionally exposes no network, filesystem, process,
 //! module-loader, Node.js, browser, or Tauri APIs. Providers that require fetch/axios
