@@ -28,6 +28,11 @@ Rama: \`feature/nuvio-provider-runtime\`
 
 No se ejecutaron \`cargo test\`, \`cargo check\`, \`npm run typecheck\` ni el empaquetado Windows en este entorno. Las pruebas incluidas son código de prueba, no resultados de ejecución. Antes de activar ejecución de código externo, estos checks y una revisión de seguridad son obligatorios.
 
+
+## Decisión técnica en evaluación
+
+Se documentó ADR-001 y se seleccionó rquickjs 0.15.0 como candidato QuickJS-NG. La dependencia todavía no está añadida: primero debe compilarse y probarse en Windows MSVC, especialmente el manejo de Promises, interrupciones y límites de memoria. Ver `docs/ADR-001-nuvio-javascript-runtime.md`.
+
 ## Política de seguridad
 
 Este primer corte solo interpreta metadatos JSON. No descarga ni ejecuta código JavaScript y no concede acceso a archivos, perfiles, almacenamiento ni APIs de Tauri a ningún proveedor.
