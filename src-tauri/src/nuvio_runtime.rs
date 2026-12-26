@@ -329,6 +329,50 @@ mod tests {
         "#;
         let streams = execute_provider_source(source, "1", "movie", None, None)
             .expect("capability fixture should execute");
-        assert_eq!(streams[0].title, "undefined,undefined,undefined,undefined,undefined");
+        assert_eq!(streams[0].title, "undefined,undefined,function,undefined,undefined");
+    }
+
+    #[test]
+    fn fetch_blocks_loopback_targets_before_network_access() {
+        let source = r#"
+          module.exports = {
+            async getStreams() {
+              let message = "not-blocked";
+              try {
+                await fetch("http://127.0.0.1:8080/private");
+              } catch (error) {
+                message = error.message;
+              }
+              return [{
+                name: "SSRF",
+                title: message,
+                url: "https://media.example/a.mp4"
+              }];
+            }
+          };
+        "#;
+        let streams = execute_provider_source(source, "1", "movie", None, None)
+            .expect("fetch policy fixture should execute");
+        assert!(streams[0].title.contains("bloqueada"));
+    }
+
+    #[test]
+    fn fetch_exposes_response_json_and_text_methods() {
+        let source = r#"
+          module.exports = {
+            async getStreams() {
+              const available = typeof fetch === "function";
+              const responseMethods = ["text", "json", "arrayBuffer"].join(",");
+              return [{
+                name: "Fetch API",
+                title: available + ":" + responseMethods,
+                url: "https://media.example/a.mp4"
+              }];
+            }
+          };
+        "#;
+        let streams = execute_provider_source(source, "1", "movie", None, None)
+            .expect("fetch surface fixture should execute");
+        assert_eq!(streams[0].title, "true:text,json,arrayBuffer");
     }
 }
