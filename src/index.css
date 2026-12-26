@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cinema-bg: #0f1116;
+  --color-cinema-surface: #151922;
+  --color-cinema-elevated: #1c222e;
+  --color-cinema-border: rgba(255, 255, 255, 0.11);
+  --color-cinema-accent: #f8fafc;
+  --color-cinema-accent-hover: #e2e8f0;
+  --color-cinema-teal: #5eead4;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: #0f1116;
+  background-image: radial-gradient(circle at 50% 0%, rgba(148, 163, 184, 0.08), transparent 45%);
+  color: #f8fafc;
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Display',
+    'SF Pro Text',
+    'Inter',
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Editorial serif pairing for brand wordmark and hero titles (offline-safe) */
+.font-editorial {
+  font-family:
+    'Iowan Old Style',
+    'Palatino Linotype',
+    'Book Antiqua',
+    Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.02em;
+}
+
+/* Frosted glass surface utilities */
+.glass-pill {
+  background: rgba(20, 24, 32, 0.56);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.glass-btn {
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: background-color 180ms ease, transform 180ms ease, border-color 180ms ease;
+}
+
+.glass-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* Custom slim scrollbars for horizontal shelves */
+.shelf-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.shelf-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.shelf-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.shelf-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+}
+
+.shelf-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+/* Accessible focus ring for keyboard / TV remote navigation */
+*:focus-visible {
+  outline: 2px solid rgba(248, 250, 252, 0.85);
+  outline-offset: 2px;
+}
+
+/* Custom subtitle cue styling injected dynamically via CSS custom properties */
+video::cue {
+  background-color: var(--sub-bg, rgba(0, 0, 0, 0.72));
+  color: var(--sub-color, #ffffff);
+  font-size: var(--sub-size, 1rem);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  line-height: 1.35;
+}

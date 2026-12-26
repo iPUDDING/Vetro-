@@ -1,0 +1,368 @@
+import { z } from 'zod';
+
+export type MediaType = 'movie' | 'series' | 'channel' | 'local';
+export type LibraryStatus = 'plan' | 'watching' | 'completed' | 'paused' | 'dropped';
+export type NavTab = 'home' | 'explore' | 'library' | 'calendar' | 'addons' | 'settings';
+
+export interface CustomCollection {
+  id: string;
+  name: string;
+  itemIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StreamSource {
+  id: string;
+  addonId: string;
+  addonName: string;
+  title: string;
+  url: string;
+  quality?: string;
+  format?: 'mp4' | 'hls' | 'webm' | 'mkv' | 'unknown';
+  isLocal?: boolean;
+  external?: boolean;
+}
+
+export interface SubtitleTrack {
+  id: string;
+  label: string;
+  lang: string;
+  url: string;
+  source?: string;
+}
+
+export interface EpisodeItem {
+  id: string;
+  season: number;
+  episode: number;
+  title: string;
+  overview?: string;
+  durationSec?: number;
+  released?: string;
+  thumbnail?: string;
+  streams?: StreamSource[];
+}
+
+export interface IntroMarker {
+  startSec: number;
+  endSec: number;
+  label: string;
+}
+
+export interface MediaItem {
+  id: string;
+  imdbId?: string;
+  type: MediaType;
+  title: string;
+  year?: number;
+  rating?: number;
+  runtimeMin?: number;
+  genres: string[];
+  overview: string;
+  poster?: string;
+  backdrop?: string;
+  cast?: string[];
+  source: 'builtin' | 'local' | 'addon';
+  addonId?: string;
+  streams?: StreamSource[];
+  subtitles?: SubtitleTrack[];
+  episodes?: EpisodeItem[];
+  introMarker?: IntroMarker;
+  licenseNote?: string;
+  createdAt: string;
+}
+
+export interface WatchProgressEntry {
+  itemId: string;
+  episodeId?: string;
+  currentTimeSec: number;
+  durationSec: number;
+  updatedAt: string;
+  watched: boolean;
+}
+
+export interface LibraryEntry {
+  itemId: string;
+  status: LibraryStatus;
+  addedAt: string;
+  updatedAt: string;
+}
+
+export interface SubtitlePreferences {
+  sizePx: number;
+  color: string;
+  bgOpacity: number;
+  defaultOffsetMs: number;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  avatarColor: string;
+  pinHash?: string;
+  pinSalt?: string;
+  watchedThresholdPct: number;
+  subtitlePrefs: SubtitlePreferences;
+  library: LibraryEntry[];
+  collections: CustomCollection[];
+  progress: Record<string, WatchProgressEntry>;
+  disabledAddonIds: string[];
+  recentSearches: string[];
+  createdAt: string;
+}
+
+export const AddonResourceSchema = z.union([
+  z.string().min(1),
+  z.object({
+    name: z.string().min(1),
+    types: z.array(z.string()).nullish(),
+    idPrefixes: z.array(z.string()).nullish(),
+  }),
+]);
+
+export const AddonCatalogDefSchema = z.object({
+  type: z.string().min(1),
+  id: z.string().min(1),
+  name: z.string().nullish(),
+  extraSupported: z.array(z.string()).nullish(),
+  extraRequired: z.array(z.string()).nullish(),
+  extra: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        isRequired: z.boolean().nullish(),
+        options: z.array(z.string()).nullish(),
+        optionsLimit: z.number().nullish(),
+      }),
+    )
+    .nullish(),
+});
+
+export const AddonManifestSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  version: z.string().min(1),
+  description: z.string().nullish(),
+  logo: z.string().nullish(),
+  background: z.string().nullish(),
+  types: z.array(z.string()).nullish().transform((v) => v ?? ['movie']),
+  resources: z.array(AddonResourceSchema).nullish().transform((v) => v ?? []),
+  idPrefixes: z.array(z.string()).nullish(),
+  catalogs: z.array(AddonCatalogDefSchema).nullish().transform((v) => v ?? []),
+  behaviorHints: z
+    .object({
+      configurable: z.boolean().nullish(),
+      configurationRequired: z.boolean().nullish(),
+      adult: z.boolean().nullish(),
+    })
+    .nullish(),
+});
+
+export type AddonManifest = z.infer<typeof AddonManifestSchema>;
+
+export interface InstalledAddon {
+  id: string;
+  transportUrl: string;
+  manifest: AddonManifest;
+  installedAt: string;
+  trustedForEvents: boolean;
+}
+
+export interface DirectoryAddonEntry {
+  transportUrl: string;
+  manifest: AddonManifest;
+  source: 'official' | 'community';
+}
+
+export const AddonMetaPreviewSchema = z.object({
+  id: z.string().min(1).nullish(),
+  imdb_id: z.string().min(1).nullish(),
+  type: z.string().min(1).nullish(),
+  name: z.string().min(1),
+  poster: z.string().nullish(),
+  background: z.string().nullish(),
+  description: z.string().nullish(),
+  releaseInfo: z.union([z.string(), z.number()]).nullish(),
+  released: z.string().nullish(),
+  year: z.union([z.string(), z.number()]).nullish(),
+  imdbRating: z.union([z.string(), z.number()]).nullish(),
+  genres: z.array(z.string()).nullish(),
+  genre: z.array(z.string()).nullish(),
+  runtime: z.union([z.string(), z.number()]).nullish(),
+});
+
+export const AddonCatalogResponseSchema = z.object({
+  metas: z.array(AddonMetaPreviewSchema).nullish().transform((v) => v ?? []),
+});
+
+export const AddonVideoSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().nullish(),
+  name: z.string().nullish(),
+  season: z.number().nullish(),
+  episode: z.number().nullish(),
+  number: z.number().nullish(),
+  overview: z.string().nullish(),
+  description: z.string().nullish(),
+  released: z.string().nullish(),
+  thumbnail: z.string().nullish(),
+});
+
+export const AddonMetaResponseSchema = z.object({
+  meta: AddonMetaPreviewSchema.extend({
+    cast: z.array(z.string()).nullish(),
+    director: z.array(z.string()).nullish(),
+    videos: z.array(AddonVideoSchema).nullish(),
+  }).nullish(),
+});
+
+export const AddonStreamItemSchema = z.object({
+  name: z.string().nullish(),
+  title: z.string().nullish(),
+  description: z.string().nullish(),
+  url: z.string().nullish(),
+  externalUrl: z.string().nullish(),
+  ytId: z.string().nullish(),
+  infoHash: z.string().nullish(),
+  behaviorHints: z
+    .object({
+      notWebReady: z.boolean().nullish(),
+      bingeGroup: z.string().nullish(),
+    })
+    .nullish(),
+});
+
+export const AddonStreamResponseSchema = z.object({
+  streams: z.array(AddonStreamItemSchema).nullish().transform((v) => v ?? []),
+});
+
+export const AddonSubtitleItemSchema = z.object({
+  id: z.union([z.string(), z.number()]).nullish(),
+  url: z.string().min(1),
+  lang: z.string().min(1),
+});
+
+export const AddonSubtitleResponseSchema = z.object({
+  subtitles: z.array(AddonSubtitleItemSchema).nullish().transform((v) => v ?? []),
+});
+
+export const AppStateSchema = z.object({
+  version: z.literal(1),
+  activeProfileId: z.string().min(1),
+  profiles: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string().min(1).max(40),
+        avatarColor: z.string().min(4).max(20),
+        pinHash: z.string().min(1).optional(),
+        pinSalt: z.string().min(1).optional(),
+        watchedThresholdPct: z.number().min(80).max(100),
+        subtitlePrefs: z.object({
+          sizePx: z.number().min(12).max(36),
+          color: z.string().min(4).max(20),
+          bgOpacity: z.number().min(0).max(1),
+          defaultOffsetMs: z.number().min(-10000).max(10000),
+        }),
+        library: z.array(
+          z.object({
+            itemId: z.string().min(1),
+            status: z.enum(['plan', 'watching', 'completed', 'paused', 'dropped']),
+            addedAt: z.string(),
+            updatedAt: z.string(),
+          }),
+        ),
+        collections: z
+          .array(
+            z.object({
+              id: z.string().min(1),
+              name: z.string().min(1).max(50),
+              itemIds: z.array(z.string()),
+              createdAt: z.string(),
+              updatedAt: z.string(),
+            }),
+          )
+          .default([]),
+        progress: z.record(
+          z.string(),
+          z.object({
+            itemId: z.string().min(1),
+            episodeId: z.string().optional(),
+            currentTimeSec: z.number().min(0),
+            durationSec: z.number().min(0),
+            updatedAt: z.string(),
+            watched: z.boolean(),
+          }),
+        ),
+        disabledAddonIds: z.array(z.string()),
+        recentSearches: z.array(z.string()),
+        createdAt: z.string(),
+      }),
+    )
+    .min(1),
+  installedAddons: z.array(
+    z.object({
+      id: z.string().min(1),
+      transportUrl: z.string().min(1),
+      manifest: AddonManifestSchema,
+      installedAt: z.string(),
+      trustedForEvents: z.boolean(),
+    }),
+  ),
+  customItems: z.array(
+    z.object({
+      id: z.string().min(1),
+      imdbId: z.string().optional(),
+      type: z.enum(['movie', 'series', 'channel', 'local']),
+      title: z.string().min(1),
+      year: z.number().optional(),
+      rating: z.number().optional(),
+      runtimeMin: z.number().optional(),
+      genres: z.array(z.string()),
+      overview: z.string(),
+      poster: z.string().optional(),
+      backdrop: z.string().optional(),
+      cast: z.array(z.string()).optional(),
+      source: z.enum(['builtin', 'local', 'addon']),
+      addonId: z.string().optional(),
+      streams: z
+        .array(
+          z.object({
+            id: z.string(),
+            addonId: z.string(),
+            addonName: z.string(),
+            title: z.string(),
+            url: z.string(),
+            quality: z.string().optional(),
+            format: z.enum(['mp4', 'hls', 'webm', 'mkv', 'unknown']).optional(),
+            isLocal: z.boolean().optional(),
+            external: z.boolean().optional(),
+          }),
+        )
+        .optional(),
+      subtitles: z
+        .array(
+          z.object({
+            id: z.string(),
+            label: z.string(),
+            lang: z.string(),
+            url: z.string(),
+            source: z.string().optional(),
+          }),
+        )
+        .optional(),
+      episodes: z.array(z.any()).optional(),
+      licenseNote: z.string().optional(),
+      createdAt: z.string(),
+    }),
+  ),
+});
+
+export interface AppState {
+  version: 1;
+  activeProfileId: string;
+  profiles: UserProfile[];
+  installedAddons: InstalledAddon[];
+  customItems: MediaItem[];
+}
