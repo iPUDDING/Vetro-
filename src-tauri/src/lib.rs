@@ -17,14 +17,18 @@ fn validate_nuvio_repository_manifest(
 }
 
 #[tauri::command]
-fn execute_nuvio_provider(
+async fn execute_nuvio_provider(
     source: String,
     tmdb_id: String,
     media_type: String,
     season: Option<u32>,
     episode: Option<u32>,
 ) -> Result<Vec<nuvio_runtime::NuvioStream>, String> {
-    nuvio_runtime::execute_provider_source(&source, &tmdb_id, &media_type, season, episode)
+    tauri::async_runtime::spawn_blocking(move || {
+        nuvio_runtime::execute_provider_source(&source, &tmdb_id, &media_type, season, episode)
+    })
+    .await
+    .map_err(|e| format!("No se pudo completar la ejecución del proveedor: {e}"))?
 }
 
 #[tauri::command]
