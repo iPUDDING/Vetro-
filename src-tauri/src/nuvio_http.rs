@@ -56,7 +56,14 @@ pub fn request(
 
     let method = Method::from_bytes(method.as_bytes())
         .map_err(|_| "Método HTTP no válido.".to_owned())?;
-    if !matches!(method, Method::GET | Method::POST | Method::PUT | Method::PATCH | Method::DELETE | Method::HEAD | Method::OPTIONS) {
+    if method != Method::GET
+        && method != Method::POST
+        && method != Method::PUT
+        && method != Method::PATCH
+        && method != Method::DELETE
+        && method != Method::HEAD
+        && method != Method::OPTIONS
+    {
         return Err("Método HTTP no permitido.".into());
     }
 
