@@ -225,13 +225,14 @@ mod tests {
     fn rejects_duplicate_provider_ids_case_insensitively() {
         let duplicate = VALID.replace(
             "\n      }]\n    }",
-            r#",{
-              "id":"LAMOVIE",
-              "name":"Duplicate",
-              "version":"1",
-              "filename":"providers/other.js",
-              "supportedTypes":["movie"]
-            }]
+            r#"
+      },{
+        "id":"LAMOVIE",
+        "name":"Duplicate",
+        "version":"1",
+        "filename":"providers/other.js",
+        "supportedTypes":["movie"]
+      }]
     }"#,
         );
         assert!(validate_manifest_json(&duplicate).is_err());
